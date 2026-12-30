@@ -173,14 +173,16 @@ async function applyClaudeUpdates(){const q=encodeURIComponent(`name='${UPD_FOLD
     const res={file:f.name,applied_at:new Date().toISOString(),applied:0,skipped:[]};const touched=new Map(),created=[],renamed=[],trashed=[];
     const get=n=>{const p=byName(n);if(!p)return null;if(!touched.has(p))touched.set(p,applyOps(p.md,p.ops));return p};
     const md=p=>touched.get(p),put=(p,m)=>touched.set(p,m);
+    const relinkAll=(from,to)=>{for(const o of people){const m=touched.has(o)?touched.get(o):applyOps(o.md,o.ops);if(m.includes('[['+from+']]')||m.includes('[['+from+'|'))touched.set(o,m.split('[['+from+']]').join('[['+to+']]').split('[['+from+'|').join('[['+to+'|'))}};   // every [[link]] to the old name, in every note
     (u.changes||[]).forEach((c,i)=>{const skip=why=>res.skipped.push({i,op:c.op,why});try{
       if(c.op==='create'){if(byName(c.person))return skip('already exists');const p={id:null,local:true,file:c.person.replace(/[\\/:*?"<>|#^\[\]]/g,'')+'.md',name:c.person,md:noteTemplate(c.person,c.fields||{},c.context||[]),ops:[]};
         people.push(p);created.push(p);touched.set(p,p.md);res.applied++;return}
       if(c.op==='connect'){const a=get(c.a),b=get(c.b);if(!a||!b)return skip('person not found: '+(!a?c.a:c.b));put(a,addConn(md(a),c.label||'Connected to',b.name));put(b,addConn(md(b),c.label_b||c.label||'Connected to',a.name));res.applied++;return}
       if(c.op==='disconnect'){const a=get(c.a),b=get(c.b);if(!a||!b)return skip('person not found');put(a,dropConn(md(a),b.name));put(b,dropConn(md(b),a.name));res.applied++;return}
       if(c.op==='rename'){const p=get(c.from);if(!p)return skip('person not found: '+c.from);if(byName(c.to)&&byName(c.to)!==p)return skip('name already used: '+c.to);
-        put(p,applyOps(md(p).replace(/^# .*$/m,'# '+c.to),[{t:'addv',k:'aliases',v:p.name}]));   // the old name stays as an alias, so Google Contacts still matches itfor(const o of people){const m=touched.has(o)?touched.get(o):applyOps(o.md,o.ops);if(m.includes('[['+p.name+']]')||m.includes('[['+p.name+'|'))touched.set(o,m.split('[['+p.name+']]').join('[['+c.to+']]').split('[['+p.name+'|').join('[['+c.to+'|'))}
+        put(p,applyOps(md(p).replace(/^# .*$/m,'# '+c.to),[{t:'addv',k:'aliases',v:p.name}]));relinkAll(p.name,c.to);   // old name stays as an alias, so Google Contacts still matches it
         renamed.push([p,c.to]);res.applied++;return}
+      if(c.op==='relink'){relinkAll(c.from,c.to);res.applied++;return}
       if(c.op==='trash'){const p=get(c.person);if(!p)return skip('person not found');trashed.push(p);res.applied++;return}
       if(c.op==='inbox_done'){res.inbox=(res.inbox||[]).concat(c.items||[]);res.applied++;return}
       const p=get(c.person);if(!p)return skip('person not found: '+c.person);
