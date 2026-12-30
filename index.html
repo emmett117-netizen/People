@@ -239,6 +239,8 @@ async function contactsPlan(){let all=[],pt='';do{const j=await(await api(`${PPL
     const ge=(c.emailAddresses||[]).map(x=>String(x.value).toLowerCase());const addE=v.emails.filter(x=>!ge.includes(x.toLowerCase()));
     if(addE.length){body.emailAddresses=(c.emailAddresses||[]).map(x=>({value:x.value,type:x.type})).concat(addE.map(x=>({value:x})));mask.push('emailAddresses');what.push('add email '+addE.join(', '))}
     if(v.birthday&&!(c.birthdays||[]).length){body.birthdays=[{date:v.birthday}];mask.push('birthdays');what.push('add birthday')}
+    else if(v.birthday){const gd=((c.birthdays||[]).find(x=>x.date)||{}).date;   // notes are the master copy: fix a Google birthday whose month or day is different
+      if(gd&&(gd.month!==v.birthday.month||gd.day!==v.birthday.day)){body.birthdays=[{date:{...v.birthday,...(!v.birthday.year&&gd.year?{year:gd.year}:{})}}];mask.push('birthdays');what.push(`birthday ${gd.month}/${gd.day} → ${v.birthday.month}/${v.birthday.day}`)}}
     if((v.company||v.title)&&!(c.organizations||[]).length){body.organizations=[{name:v.company,title:v.title}];mask.push('organizations');what.push('add work: '+[v.title,v.company].filter(Boolean).join(', '))}
     if(v.address&&!(c.addresses||[]).length){body.addresses=[gAddress(v.address)];mask.push('addresses');what.push('add address '+v.address)}
     if(mask.length)plan.push({kind:'update',name:p.name,body,mask,what})}
